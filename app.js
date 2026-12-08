@@ -114,6 +114,13 @@
     $('status-text').textContent = st === 'working' ? '근무 중' : st === 'resting' ? '휴게 중' : (doneToday ? '퇴근 완료' : '출근 전');
     $('status-dot').className = 'dot' + (st === 'working' ? ' working' : st === 'resting' ? ' resting' : '');
 
+    // 전날 시작한 근무가 아직 열려 있으면 상태 카드에 바로 안내 (FIX-01)
+    var missed = open && open.date !== today;
+    $('missed-out').hidden = !missed;
+    if (missed) {
+      $('missed-out').textContent = dateLabel(open.date) + '에 출근한 기록이 아직 퇴근 전이에요. 지금 퇴근한 게 아니라면 기록 화면에서 퇴근 시각을 입력해 주세요.';
+    }
+
     // 상태별 버튼 활성화 (06_design 3절)
     $('btn-in').disabled = st !== 'idle' || doneToday;
     $('btn-break-start').disabled = st !== 'working';
@@ -143,7 +150,6 @@
       items.push(clock(b.start) + ' 휴게 시작' + (b.end != null ? ' → ' + clock(b.end) + ' 휴게 종료' : ''));
     });
     if (rec.out != null) items.push(clock(rec.out) + ' 퇴근');
-    if (rec.date !== today && rec.out == null) items.push('퇴근 버튼을 깜빡했다면 기록 화면에서 퇴근 시각을 입력해 주세요.');
     if (doneToday) items.push('오늘 기록을 고치려면 기록 화면에서 수정해 주세요.');
     log.innerHTML = items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
   }
