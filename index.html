@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>알바 정산기</title>
+  <meta name="description" content="출퇴근 버튼으로 근무를 기록하고 월급과 계산 과정을 확인하는 아르바이트 급여 계산기">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="storage-warning" class="banner" hidden>이 브라우저에서는 기록이 저장되지 않을 수 있어요.</div>
+
+  <main>
+    <!-- ① 홈 [REQ-02] -->
+    <section id="view-home" class="view" data-view="home">
+      <p class="today" id="home-date"></p>
+      <div class="status-card">
+        <p class="status"><span class="dot" id="status-dot"></span><span id="status-text">출근 전</span></p>
+        <p class="worked">오늘 근무 <strong id="today-worked">0분</strong></p>
+      </div>
+      <div class="actions">
+        <button class="btn action" id="btn-in" data-action="in">출근</button>
+        <button class="btn action" id="btn-break-start" data-action="breakStart">휴게 시작</button>
+        <button class="btn action" id="btn-out" data-action="out">퇴근</button>
+        <button class="btn action" id="btn-break-end" data-action="breakEnd">휴게 종료</button>
+      </div>
+      <h2 class="sub">오늘 기록</h2>
+      <ul class="timeline" id="today-log"></ul>
+    </section>
+
+    <!-- ② 기록 [REQ-03, REQ-04] -->
+    <section id="view-records" class="view" data-view="records" hidden>
+      <div class="month-nav">
+        <button class="icon-btn" data-month-step="-1" aria-label="이전 달">◀</button>
+        <h1 class="month-label"></h1>
+        <button class="icon-btn" data-month-step="1" aria-label="다음 달">▶</button>
+      </div>
+      <ul class="record-list" id="record-list"></ul>
+      <p class="empty" id="records-empty" hidden>이번 달 근무 기록이 아직 없어요. 홈에서 출근을 눌러 보세요.</p>
+      <button class="btn secondary wide" id="btn-add-record">+ 기록 직접 추가</button>
+    </section>
+
+    <!-- ③ 급여 [REQ-04, REQ-05, REQ-06] -->
+    <section id="view-pay" class="view" data-view="pay" hidden>
+      <div class="month-nav">
+        <button class="icon-btn" data-month-step="-1" aria-label="이전 달">◀</button>
+        <h1 class="month-label"></h1>
+        <button class="icon-btn" data-month-step="1" aria-label="다음 달">▶</button>
+      </div>
+      <p class="empty" id="pay-empty" hidden>이번 달 근무 기록이 아직 없어요. 홈에서 출근을 눌러 보세요.</p>
+      <div id="pay-content">
+        <div class="net-card">
+          <p>예상 실수령액</p>
+          <p class="net" id="pay-net">0원</p>
+        </div>
+        <dl class="summary" id="pay-summary"></dl>
+        <button class="btn secondary wide" id="btn-toggle-detail" aria-expanded="false">계산 과정 보기 ▼</button>
+        <div class="detail" id="pay-detail" hidden></div>
+      </div>
+      <p class="note">공제액은 2026년 기준 요율로 계산한 예상값이며, 실제 급여명세서와 조금 다를 수 있어요.<br>야간·연장·휴일 가산수당은 포함하지 않았어요.</p>
+    </section>
+
+    <!-- ④ 설정 [REQ-01] -->
+    <section id="view-settings" class="view" data-view="settings" hidden>
+      <h1>설정</h1>
+      <p class="notice" id="settings-first" hidden>먼저 시급을 입력해 주세요.</p>
+      <form id="settings-form" novalidate>
+        <label class="field">시급 (원)
+          <input type="text" inputmode="numeric" id="input-wage" autocomplete="off">
+        </label>
+        <p class="error" id="wage-error" hidden></p>
+        <p class="warn" id="wage-warn" hidden></p>
+        <fieldset class="field">
+          <legend>공제 방식</legend>
+          <label class="radio"><input type="radio" name="deduction" value="none"> 공제 없음</label>
+          <label class="radio"><input type="radio" name="deduction" value="tax33"> 3.3% (사업소득)</label>
+          <label class="radio"><input type="radio" name="deduction" value="insurance"> 4대보험</label>
+        </fieldset>
+        <button class="btn primary wide" type="submit">저장</button>
+        <p class="toast" id="settings-saved" hidden>저장했어요</p>
+      </form>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="화면 이동">
+    <button class="tab" data-tab="home">홈</button>
+    <button class="tab" data-tab="records">기록</button>
+    <button class="tab" data-tab="pay">급여</button>
+    <button class="tab" data-tab="settings">설정</button>
+  </nav>
+
+  <!-- 기록 추가·수정 창 [REQ-03] -->
+  <dialog id="record-dialog">
+    <form id="record-form" method="dialog" novalidate>
+      <h2 id="record-dialog-title">기록 추가</h2>
+      <label class="field">날짜 <input type="date" id="rec-date"></label>
+      <div class="row">
+        <label class="field">출근 <input type="time" id="rec-in"></label>
+        <label class="field">퇴근 <input type="time" id="rec-out"></label>
+      </div>
+      <label class="radio"><input type="checkbox" id="rec-next-day"> 다음 날 퇴근</label>
+      <h3 class="sub">휴게</h3>
+      <div id="rec-breaks"></div>
+      <button type="button" class="btn secondary small" id="btn-add-break">+ 휴게 추가</button>
+      <p class="error" id="record-error" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn secondary" id="btn-record-cancel">취소</button>
+        <button type="submit" class="btn primary" id="btn-record-save">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 삭제 확인 창 [REQ-03] -->
+  <dialog id="confirm-dialog">
+    <p>이 날의 기록을 지울까요?</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn secondary" id="btn-confirm-cancel">취소</button>
+      <button type="button" class="btn danger" id="btn-confirm-ok">삭제</button>
+    </div>
+  </dialog>
+
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
