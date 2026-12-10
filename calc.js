@@ -147,6 +147,41 @@
     };
   }
 
+  /* 반복 근무 일정으로 남은 날의 예정 근무를 만든다 [REQ-06 예상 월급]
+   * schedule: { days:[0~6, 일=0], in:분, out:분(자정 넘기면 1440 이상), breakMin:분 }
+   * 오늘(포함) 이후, 일정 요일이고, 퇴근까지 기록된 실제 기록이 없는 날만 만든다.
+   * → 실제 기록이 있는 날은 실제 기록이 우선(연장근무 등이 그대로 반영)
+   */
+  function plannedRecords(records, month, schedule, today) {
+    if (!schedule || !schedule.days || !schedule.days.length) return [];
+    var doneDates = {};
+    records.forEach(function (r) { if (r.out != null) doneDates[r.date] = true; });
+    var out = [];
+    var d = parseDate(month + '-01');
+    while (formatDate(d).slice(0, 7) === month) {
+      var ds = formatDate(d);
+      if (ds >= today && schedule.days.indexOf(d.getDay()) >= 0 && !doneDates[ds]) {
+        var b = schedule.breakMin > 0 ? [{ start: schedule.in, end: schedule.in + schedule.breakMin }] : [];
+        out.push({ date: ds, in: schedule.in, out: schedule.out, breaks: b, planned: true });
+      }
+      d.setDate(d.getDate() + 1);
+    }
+    return out;
+  }
+
+  // 이번 달 예상 월급 = 실제 기록(퇴근까지 끝난 것) + 남은 예정 근무
+  function forecastSummary(records, month, settings, today, schedule) {
+    var planned = plannedRecords(records, month, schedule, today);
+    var plannedDates = {};
+    planned.forEach(function (p) { plannedDates[p.date] = true; });
+    // 예정으로 대신하는 날의 미완료 기록(오늘 근무 중)은 빼고 계산
+    var actual = records.filter(function (r) { return !plannedDates[r.date]; });
+    var s = monthSummary(actual.concat(planned), month, settings, today);
+    s.plannedDays = planned.length;
+    s.plannedMinutes = planned.reduce(function (t, p) { return t + workMinutes(p); }, 0);
+    return s;
+  }
+
   var api = {
     MIN_WAGE_2026: MIN_WAGE_2026,
     WEEKLY_MIN_MINUTES: WEEKLY_MIN_MINUTES,
@@ -160,7 +195,9 @@
     dailyPay: dailyPay,
     weeklyAllowance: weeklyAllowance,
     deductions: deductions,
-    monthSummary: monthSummary
+    monthSummary: monthSummary,
+    plannedRecords: plannedRecords,
+    forecastSummary: forecastSummary
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

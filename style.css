@@ -103,6 +103,21 @@ h2.sub, h3.sub { font-size: 0.95rem; color: var(--muted); margin: 20px 0 8px; }
 .record .btns { display: flex; gap: 6px; }
 .tag { display: inline-block; font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-text); }
 
+/* 예상 월급 */
+.forecast-card { background: var(--card); border: 2px solid var(--primary); border-radius: 16px; padding: 16px 20px; margin-bottom: 12px; }
+.forecast-card p { margin: 0 0 4px; }
+.fc-title { font-weight: 700; }
+.fc-sub { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+.fc-net { font-size: 1.6rem; font-weight: 800; color: var(--primary); }
+.fc-net:empty { display: none; }
+.fc-meta { color: var(--muted); font-size: 0.85rem; }
+.fc-meta:empty { display: none; }
+.forecast-card .btn { margin-top: 8px; }
+.dow-picks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 12px 0; }
+.dow-picks label { display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 600; padding: 6px 0; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.dow-picks label:has(input:checked) { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.cal-cell.planned .hint { color: var(--muted); font-weight: 400; }
+
 /* 급여 */
 .net-card { background: var(--primary); color: #fff; border-radius: 16px; padding: 18px 20px; }
 .net-card p { margin: 0; }
@@ -123,7 +138,7 @@ h2.sub, h3.sub { font-size: 0.95rem; color: var(--muted); margin: 20px 0 8px; }
 
 /* 설정·입력 */
 .field { display: block; margin: 12px 0; font-weight: 600; border: 0; padding: 0; }
-.field input[type="text"], .field input[type="date"], .field input[type="time"] {
+.field input[type="text"], .field input[type="number"], .field input[type="date"], .field input[type="time"] {
   display: block; width: 100%; margin-top: 6px; font: inherit; padding: 10px 12px;
   border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text);
 }

@@ -55,10 +55,18 @@
         <h1 class="month-label"></h1>
         <button class="icon-btn" data-month-step="1" aria-label="다음 달">▶</button>
       </div>
+      <!-- 이번 달 예상 월급 [REQ-06] -->
+      <div class="forecast-card" id="forecast">
+        <p class="fc-title">이번 달 예상 월급 <span class="fc-sub">(실수령)</span></p>
+        <p class="fc-net" id="fc-net"></p>
+        <p class="fc-meta" id="fc-meta"></p>
+        <p class="fc-meta" id="fc-sched"></p>
+        <button class="btn secondary small" id="btn-schedule">근무 일정 설정</button>
+      </div>
       <p class="empty" id="pay-empty" hidden>이번 달 근무 기록이 아직 없어요. 홈에서 출근을 눌러 보세요.</p>
       <div id="pay-content">
         <div class="net-card">
-          <p>예상 실수령액</p>
+          <p>지금까지 기록 기준 실수령액</p>
           <p class="net" id="pay-net">0원</p>
         </div>
         <dl class="summary" id="pay-summary"></dl>
@@ -114,6 +122,29 @@
       <div class="dialog-actions">
         <button type="button" class="btn secondary" id="btn-record-cancel">취소</button>
         <button type="submit" class="btn primary" id="btn-record-save">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 반복 근무 일정 창 [REQ-06 예상 월급] -->
+  <dialog id="schedule-dialog">
+    <form id="schedule-form" method="dialog" novalidate>
+      <h2>근무 일정 (매주 반복)</h2>
+      <p class="fc-meta">고른 요일마다 같은 시간 일한다고 보고 남은 날의 월급을 미리 계산해요. 실제로 기록한 날은 기록이 우선이에요.</p>
+      <div class="dow-picks" id="sch-days">
+        <label><input type="checkbox" value="1">월</label><label><input type="checkbox" value="2">화</label><label><input type="checkbox" value="3">수</label><label><input type="checkbox" value="4">목</label><label><input type="checkbox" value="5">금</label><label><input type="checkbox" value="6">토</label><label><input type="checkbox" value="0">일</label>
+      </div>
+      <div class="row">
+        <label class="field">출근 <input type="time" id="sch-in"></label>
+        <label class="field">퇴근 <input type="time" id="sch-out"></label>
+      </div>
+      <label class="radio"><input type="checkbox" id="sch-next-day"> 다음 날 퇴근</label>
+      <label class="field">휴게 (분) <input type="text" inputmode="numeric" id="sch-break" autocomplete="off"></label>
+      <p class="error" id="schedule-error" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn secondary" id="btn-schedule-clear">일정 지우기</button>
+        <button type="button" class="btn secondary" id="btn-schedule-cancel">취소</button>
+        <button type="submit" class="btn primary">저장</button>
       </div>
     </form>
   </dialog>

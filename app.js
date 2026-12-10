@@ -205,6 +205,8 @@
     // 달력 칸 만들기 (일요일 시작)
     var first = C.parseDate(viewMonth + '-01');
     var lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    var plannedMap = {};
+    C.plannedRecords(state.records, viewMonth, state.settings.schedule, today).forEach(function (p) { plannedMap[p.date] = true; });
     var cells = '';
     for (var i = 0; i < first.getDay(); i++) cells += '<span class="cal-cell blank"></span>';
     for (var d = 1; d <= lastDay; d++) {
@@ -214,7 +216,8 @@
       var cls = 'cal-cell' + (r ? ' has' : '') + (ds === today ? ' today' : '') + (ds === selectedDate ? ' selected' : '') +
         (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '');
       var wm = r ? C.workMinutes(r) : null;
-      var hint = r ? (wm != null ? (Math.round(wm / 6) / 10) + 'h' : '근무중') : '';
+      var hint = r && wm != null ? (Math.round(wm / 6) / 10) + 'h' : plannedMap[ds] ? '예정' : r ? '근무중' : '';
+      if (!(r && wm != null) && plannedMap[ds]) cls += ' planned';
       cells += '<button type="button" class="' + cls + '" data-date="' + ds + '" aria-pressed="' + (ds === selectedDate) + '"' +
         ' aria-label="' + dateLabel(ds) + (r ? ' 근무 기록 있음' : '') + '">' +
         '<span class="num">' + d + '</span><span class="hint">' + hint + '</span></button>';
@@ -314,6 +317,7 @@
   // ---------- ③ 급여 [REQ-04, REQ-05, REQ-06] ----------
   function renderPay() {
     document.querySelectorAll('#view-pay .month-label').forEach(function (h) { h.textContent = monthLabel(viewMonth); });
+    renderForecast();
     var s = C.monthSummary(state.records, viewMonth, state.settings, todayStr());
     var hasData = s.days.length > 0 || s.weeks.length > 0;
     $('pay-empty').hidden = hasData;
@@ -363,6 +367,69 @@
 
     h += '<h3>5. 실수령액</h3><p class="formula">세전 합계 ' + won(s.gross) + ' − 공제 ' + won(s.deductions.total) + ' = <strong>' + won(s.net) + '</strong></p>';
     $('pay-detail').innerHTML = h;
+  }
+
+  // ---------- 이번 달 예상 월급 [REQ-06] ----------
+  var DOW = '일월화수목금토';
+
+  function scheduleText(sc) {
+    var days = [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return sc.days.indexOf(d) >= 0; })
+      .map(function (d) { return DOW[d]; }).join('·');
+    return '매주 ' + days + ' ' + hhmm(sc.in) + '~' + clock(sc.out) + (sc.breakMin ? ' (휴게 ' + sc.breakMin + '분)' : '');
+  }
+
+  function renderForecast() {
+    var today = todayStr();
+    var sc = state.settings.schedule;
+    // 지난 달은 실제 기록이 전부이므로 예상 카드를 숨긴다
+    $('forecast').hidden = viewMonth < today.slice(0, 7);
+    if ($('forecast').hidden) return;
+    if (!sc) {
+      $('fc-net').textContent = '';
+      $('fc-meta').textContent = '근무 요일과 시간을 한 번 설정하면, 이번 달 남은 근무까지 더한 예상 월급을 볼 수 있어요.';
+      $('fc-sched').textContent = '';
+      $('btn-schedule').textContent = '근무 일정 설정';
+      return;
+    }
+    var f = C.forecastSummary(state.records, viewMonth, state.settings, today, sc);
+    $('fc-net').textContent = won(f.net);
+    $('fc-meta').textContent = '지금까지 기록 + 남은 예정 근무 ' + f.plannedDays + '일(' + duration(f.plannedMinutes) + ') · 세전 ' + won(f.gross) +
+      ' (주휴수당 ' + won(f.allowance) + ' 포함). 연장근무처럼 실제 기록이 다르면 기록대로 바로 반영돼요.';
+    $('fc-sched').textContent = '근무 일정: ' + scheduleText(sc);
+    $('btn-schedule').textContent = '근무 일정 바꾸기';
+  }
+
+  function openScheduleDialog() {
+    var sc = state.settings.schedule;
+    $('sch-days').querySelectorAll('input').forEach(function (c) { c.checked = !!sc && sc.days.indexOf(+c.value) >= 0; });
+    $('sch-in').value = sc ? hhmm(sc.in) : '';
+    $('sch-out').value = sc ? hhmm(sc.out) : '';
+    $('sch-next-day').checked = !!(sc && sc.out >= 1440);
+    $('sch-break').value = sc ? String(sc.breakMin) : '0';
+    $('schedule-error').hidden = true;
+    $('schedule-dialog').showModal();
+  }
+
+  function scheduleError(msg) {
+    $('schedule-error').textContent = msg;
+    $('schedule-error').hidden = false;
+  }
+
+  function saveSchedule() {
+    var days = [];
+    $('sch-days').querySelectorAll('input:checked').forEach(function (c) { days.push(+c.value); });
+    var inMin = toMin($('sch-in').value);
+    var outMin = toMin($('sch-out').value);
+    var brRaw = $('sch-break').value.replace(/[\s분]/g, '') || '0';
+    if (!days.length) return scheduleError('근무 요일을 하나 이상 골라 주세요.');
+    if (inMin == null || outMin == null) return scheduleError('출근 시각과 퇴근 시각을 모두 입력해 주세요.');
+    if ($('sch-next-day').checked) outMin += 1440;
+    if (outMin <= inMin) return scheduleError('퇴근 시각이 출근보다 빨라요.');
+    if (!/^\d+$/.test(brRaw) || +brRaw >= outMin - inMin) return scheduleError('휴게 시간을 다시 확인해 주세요.');
+    state.settings.schedule = { days: days, in: inMin, out: outMin, breakMin: +brRaw };
+    save();
+    $('schedule-dialog').close();
+    render();
   }
 
   // ---------- ④ 설정 [REQ-01] ----------
@@ -452,6 +519,16 @@
   });
 
   $('settings-form').addEventListener('submit', saveSettings);
+
+  $('btn-schedule').addEventListener('click', openScheduleDialog);
+  $('btn-schedule-cancel').addEventListener('click', function () { $('schedule-dialog').close(); });
+  $('btn-schedule-clear').addEventListener('click', function () {
+    delete state.settings.schedule;
+    save();
+    $('schedule-dialog').close();
+    render();
+  });
+  $('schedule-form').addEventListener('submit', function (e) { e.preventDefault(); saveSchedule(); });
 
   $('storage-warning').hidden = storageOk;
 

@@ -51,5 +51,23 @@ eq('C9 미퇴근 제외', C.monthSummary([rec('2026-12-04', 540, null)], '2026-1
 // 사례 10: 진행 중인 주 표시
 eq('C10 진행 중인 주', C.monthSummary(recs, '2026-12', { wage: W, deduction: 'none' }, '2026-12-01').weeks[0].inProgress, true);
 
+// 사례 11~13: 이번 달 예상 월급 (반복 일정: 월·수·금 18:00~22:00, 휴게 20분 = 220분)
+const sch = { days: [1, 3, 5], in: 1080, out: 1320, breakMin: 20 };
+const none = { wage: W, deduction: 'none' };
+// 오늘 12/21(월) → 남은 월·수·금: 21, 23, 25, 28, 30 = 5일 × 37,840원
+const f1 = C.forecastSummary([], '2026-12', none, '2026-12-21', sch);
+eq('C11 남은 예정 근무일', f1.plannedDays, 5);
+eq('C11 예상 기본급', f1.basePay, 189200);
+// 12/21에 연장근무 18:00~23:00, 휴게 20분(280분 = 48,160원) 기록 → 그날은 실제 기록 우선, 예정 4일
+const f2 = C.forecastSummary([rec('2026-12-21', 1080, 1380, [{ start: 1200, end: 1220 }])], '2026-12', none, '2026-12-21', sch);
+eq('C12 실제 기록 날은 예정에서 제외', f2.plannedDays, 4);
+eq('C12 연장근무 반영 기본급', f2.basePay, 48160 + 4 * 37840);
+// 오늘 근무 중(퇴근 전)이면 오늘은 예정으로 계산
+eq('C13 근무 중인 오늘은 예정 사용', C.forecastSummary([rec('2026-12-21', 1080, null)], '2026-12', none, '2026-12-21', sch).plannedDays, 5);
+// 주휴수당 포함: 12/14(월) 기준 14~20일 주에 예정 3일 660분(11시간) + 실제 12/14 이전 기록 없음 → 15시간 미만 0원
+eq('C13 15시간 미만 주는 주휴수당 0', C.forecastSummary([], '2026-12', none, '2026-12-14', sch).weeks.filter(w => w.start === '2026-12-14')[0].allowance, 0);
+// 하루 5시간 근무(휴게 없음) 월·수·금 → 주 15시간 → 주휴수당 30,960원
+eq('C13 주 15시간 예정 → 주휴수당', C.forecastSummary([], '2026-12', none, '2026-12-14', { days: [1, 3, 5], in: 540, out: 840, breakMin: 0 }).weeks.filter(w => w.start === '2026-12-14')[0].allowance, 30960);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
