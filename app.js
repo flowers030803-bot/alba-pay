@@ -35,6 +35,7 @@
   var state = load();
   var currentTab = 'home';
   var viewMonth = todayStr().slice(0, 7);
+  var selectedDate = todayStr(); // 기록 화면 달력에서 고른 날짜
 
   // ---------- 공통 도구 ----------
   function todayStr() { return C.formatDate(new Date()); }
@@ -175,27 +176,57 @@
   }
 
   // ---------- ② 기록 [REQ-03, REQ-04] ----------
+  function recordItem(r, today) {
+    var br = C.breakMinutes(r);
+    var wm = C.workMinutes(r);
+    var tag = '';
+    if (r.out == null) tag = r.date < today ? '<span class="tag">퇴근 시각을 입력해 주세요</span>' : '<span class="tag">근무 중</span>';
+    return '<li class="record" data-id="' + r.id + '">' +
+      '<div class="top"><span>' + dateLabel(r.date) + '</span><span>' + clock(r.in) + ' ~ ' + (r.out != null ? clock(r.out) : '') + '</span></div>' +
+      '<div class="meta">휴게 ' + duration(br) + (wm != null ? ' · ' + duration(wm) : '') + '</div>' +
+      '<div class="bottom"><span>' + (wm != null ? '일급 <strong>' + won(C.dailyPay(wm, state.settings.wage)) + '</strong>' : tag) + '</span>' +
+      '<span class="btns"><button class="btn secondary small" data-edit="' + r.id + '">수정</button>' +
+      '<button class="btn secondary small" data-delete="' + r.id + '">삭제</button></span></div>' +
+      '</li>';
+  }
+
   function renderRecords() {
     document.querySelectorAll('#view-records .month-label').forEach(function (h) { h.textContent = monthLabel(viewMonth); });
     var today = todayStr();
-    var list = state.records
-      .filter(function (r) { return r.date.slice(0, 7) === viewMonth; })
-      .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var byDate = {};
+    state.records.forEach(function (r) { if (r.date.slice(0, 7) === viewMonth) byDate[r.date] = r; });
+    var hasMonth = Object.keys(byDate).length > 0;
 
-    $('records-empty').hidden = list.length > 0;
-    $('record-list').innerHTML = list.map(function (r) {
-      var br = C.breakMinutes(r);
-      var wm = C.workMinutes(r);
-      var tag = '';
-      if (r.out == null) tag = r.date < today ? '<span class="tag">퇴근 시각을 입력해 주세요</span>' : '<span class="tag">근무 중</span>';
-      return '<li class="record" data-id="' + r.id + '">' +
-        '<div class="top"><span>' + dateLabel(r.date) + '</span><span>' + clock(r.in) + ' ~ ' + (r.out != null ? clock(r.out) : '') + '</span></div>' +
-        '<div class="meta">휴게 ' + duration(br) + (wm != null ? ' · ' + duration(wm) : '') + '</div>' +
-        '<div class="bottom"><span>' + (wm != null ? '일급 <strong>' + won(C.dailyPay(wm, state.settings.wage)) + '</strong>' : tag) + '</span>' +
-        '<span class="btns"><button class="btn secondary small" data-edit="' + r.id + '">수정</button>' +
-        '<button class="btn secondary small" data-delete="' + r.id + '">삭제</button></span></div>' +
-        '</li>';
-    }).join('');
+    // 선택한 날짜가 보고 있는 달 밖이면: 이번 달이면 오늘, 아니면 그 달 1일
+    if (selectedDate.slice(0, 7) !== viewMonth) {
+      selectedDate = today.slice(0, 7) === viewMonth ? today : viewMonth + '-01';
+    }
+
+    // 달력 칸 만들기 (일요일 시작)
+    var first = C.parseDate(viewMonth + '-01');
+    var lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    var cells = '';
+    for (var i = 0; i < first.getDay(); i++) cells += '<span class="cal-cell blank"></span>';
+    for (var d = 1; d <= lastDay; d++) {
+      var ds = viewMonth + '-' + C.pad(d);
+      var r = byDate[ds];
+      var dow = (first.getDay() + d - 1) % 7;
+      var cls = 'cal-cell' + (r ? ' has' : '') + (ds === today ? ' today' : '') + (ds === selectedDate ? ' selected' : '') +
+        (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '');
+      var wm = r ? C.workMinutes(r) : null;
+      var hint = r ? (wm != null ? (Math.round(wm / 6) / 10) + 'h' : '근무중') : '';
+      cells += '<button type="button" class="' + cls + '" data-date="' + ds + '" aria-pressed="' + (ds === selectedDate) + '"' +
+        ' aria-label="' + dateLabel(ds) + (r ? ' 근무 기록 있음' : '') + '">' +
+        '<span class="num">' + d + '</span><span class="hint">' + hint + '</span></button>';
+    }
+    $('cal-grid').innerHTML = cells;
+
+    // 선택한 날짜의 기록
+    var sel = byDate[selectedDate];
+    $('selected-label').textContent = dateLabel(selectedDate) + ' 기록';
+    $('record-list').innerHTML = sel ? recordItem(sel, today) : '';
+    $('day-empty').hidden = !!sel || !hasMonth;
+    $('records-empty').hidden = hasMonth;
   }
 
   var editingId = null;
@@ -217,7 +248,7 @@
     var r = id ? state.records.filter(function (x) { return x.id === id; })[0] : null;
     $('record-dialog-title').textContent = r ? '기록 수정' : '기록 추가';
     $('rec-date').max = todayStr();
-    $('rec-date').value = r ? r.date : todayStr();
+    $('rec-date').value = r ? r.date : (selectedDate <= todayStr() ? selectedDate : todayStr());
     $('rec-in').value = r ? hhmm(r.in) : '';
     $('rec-out').value = r && r.out != null ? hhmm(r.out) : '';
     $('rec-next-day').checked = !!(r && r.out != null && r.out >= 1440);
@@ -274,6 +305,7 @@
     save();
     $('record-dialog').close();
     viewMonth = date.slice(0, 7);
+    selectedDate = date;
     render();
   }
 
@@ -392,6 +424,12 @@
     var t = e.target;
     if (t.dataset.edit) openRecordDialog(t.dataset.edit);
     if (t.dataset.delete) { deletingId = t.dataset.delete; $('confirm-dialog').showModal(); }
+  });
+  $('cal-grid').addEventListener('click', function (e) {
+    var cell = e.target.closest('[data-date]');
+    if (!cell) return;
+    selectedDate = cell.dataset.date;
+    renderRecords();
   });
   $('btn-add-record').addEventListener('click', function () { openRecordDialog(null); });
   $('btn-add-break').addEventListener('click', function () { addBreakRow('', ''); });

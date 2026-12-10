@@ -36,7 +36,14 @@
         <h1 class="month-label"></h1>
         <button class="icon-btn" data-month-step="1" aria-label="다음 달">▶</button>
       </div>
+      <!-- 달력: 날짜를 누르면 아래에 그날 기록이 보인다 -->
+      <div class="calendar" id="calendar">
+        <div class="cal-head"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+      <h2 class="sub" id="selected-label"></h2>
       <ul class="record-list" id="record-list"></ul>
+      <p class="empty" id="day-empty" hidden>이 날은 근무 기록이 없어요.</p>
       <p class="empty" id="records-empty" hidden>이번 달 근무 기록이 아직 없어요. 홈에서 출근을 눌러 보세요.</p>
       <button class="btn secondary wide" id="btn-add-record">+ 기록 직접 추가</button>
     </section>
